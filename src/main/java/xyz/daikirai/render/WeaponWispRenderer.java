@@ -31,6 +31,9 @@ public final class WeaponWispRenderer {
     private final Matrix4f worldModel=new Matrix4f(),worldProjection=new Matrix4f(),inverseWorld=new Matrix4f();
     private final Matrix4f handModel=new Matrix4f(),handProjection=new Matrix4f(),combined=new Matrix4f();
     private final FloatBuffer matrix=BufferUtils.createFloatBuffer(16);
+    @SuppressWarnings("unchecked")
+    private final List<Sample>[] renderTrails=(List<Sample>[])new List<?>[]{
+            new ArrayList<Sample>(161),new ArrayList<Sample>(161),new ArrayList<Sample>(161)};
     private Point origin=new Point(0,0,0),right=new Point(1,0,0),up=new Point(0,1,0);
     private boolean worldValid,handValid;
     private DynamicTexture texture;
@@ -88,10 +91,13 @@ public final class WeaponWispRenderer {
     }
     public void drawWorld(WispMotion motion,float partial,long now,double life,double size,int rgb,float alpha,boolean crossBody){
         if(motion.points[0]==null||alpha<=0)return;
-        @SuppressWarnings("unchecked") List<Sample>[] trails=(List<Sample>[])new List<?>[3];
-        for(int i=0;i<3;i++){trails[i]=new ArrayList<Sample>(motion.trails[i]);trails[i].add(new Sample(motion.points[i],now));}
+        for(int i=0;i<3;i++){
+            renderTrails[i].clear();
+            renderTrails[i].addAll(motion.trails[i]);
+            renderTrails[i].add(new Sample(motion.points[i],now));
+        }
         try(State state=new State(crossBody)){
-            bind();paint(motion.points,trails,origin,right,up,now,life,size,rgb,alpha);
+            bind();paint(motion.points,renderTrails,origin,right,up,now,life,size,rgb,alpha);
         }
     }
     public double handWorldSize(double size){
@@ -103,15 +109,14 @@ public final class WeaponWispRenderer {
         if(inverse==null)return;
         Matrix4f worldToHand=Matrix4f.mul(inverse,Matrix4f.mul(worldProjection,worldModel,null),null);
         Point[] heads=new Point[3];
-        @SuppressWarnings("unchecked") List<Sample>[] trails=(List<Sample>[])new List<?>[3];
         for(int i=0;i<3;i++){
-            trails[i]=new ArrayList<Sample>(motion.trails[i].size()+1);
-            for(Sample sample:motion.trails[i])trails[i].add(new Sample(handPoint(worldToHand,sample.point),sample.time));
+            renderTrails[i].clear();
+            for(Sample sample:motion.trails[i])renderTrails[i].add(new Sample(handPoint(worldToHand,sample.point),sample.time));
             heads[i]=handPoint(worldToHand,motion.points[i]);
-            trails[i].add(new Sample(heads[i],now));
+            renderTrails[i].add(new Sample(heads[i],now));
         }
         try(State state=new State(false)){
-            GL11.glLoadIdentity();bind();paint(heads,trails,new Point(0,0,0),new Point(1,0,0),new Point(0,1,0),now,life,size*.28,rgb,alpha);
+            GL11.glLoadIdentity();bind();paint(heads,renderTrails,new Point(0,0,0),new Point(1,0,0),new Point(0,1,0),now,life,size*.28,rgb,alpha);
         }
     }
     private Point handPoint(Matrix4f transform,Point point){
@@ -142,11 +147,9 @@ public final class WeaponWispRenderer {
             ribbon(trails[i],origin,right,view,now,life,size*.9,pale,alpha*.7);
             ribbon(trails[i],origin,right,view,now,life,size*.20,-1,alpha*.85);
         }
-        for(Point head:heads){
-            quad(head,origin,right,up,size*2.9,rgb,alpha*.58);
-            quad(head,origin,right,up,size*1.15,pale,alpha*.95);
-            quad(head,origin,right,up,size*.48,-1,alpha);
-        }
+        quads(heads,origin,right,up,size*2.9,rgb,alpha*.58);
+        quads(heads,origin,right,up,size*1.15,pale,alpha*.95);
+        quads(heads,origin,right,up,size*.48,-1,alpha);
     }
     private static void ribbon(List<Sample> samples,Point origin,Point fallback,Point view,long now,double life,double width,int rgb,double alpha){
         if(samples.size()<2)return;
@@ -167,13 +170,16 @@ public final class WeaponWispRenderer {
         }
         GL11.glEnd();
     }
-    private static void quad(Point p,Point origin,Point r,Point u,double size,int rgb,double alpha){
-        double x=p.x-origin.x,y=p.y-origin.y,z=p.z-origin.z;
-        WorldRenderState.color(rgb,alpha);GL11.glBegin(GL11.GL_QUADS);
-        vertex(x-r.x*size-u.x*size,y-r.y*size-u.y*size,z-r.z*size-u.z*size,0,0);
-        vertex(x-r.x*size+u.x*size,y-r.y*size+u.y*size,z-r.z*size+u.z*size,0,1);
-        vertex(x+r.x*size+u.x*size,y+r.y*size+u.y*size,z+r.z*size+u.z*size,1,1);
-        vertex(x+r.x*size-u.x*size,y+r.y*size-u.y*size,z+r.z*size-u.z*size,1,0);
+    private static void quads(Point[] heads,Point origin,Point r,Point u,double size,int rgb,double alpha){
+        GL11.glBegin(GL11.GL_QUADS);
+        for(Point p:heads){
+            double x=p.x-origin.x,y=p.y-origin.y,z=p.z-origin.z;
+            WorldRenderState.color(rgb,alpha);
+            vertex(x-r.x*size-u.x*size,y-r.y*size-u.y*size,z-r.z*size-u.z*size,0,0);
+            vertex(x-r.x*size+u.x*size,y-r.y*size+u.y*size,z-r.z*size+u.z*size,0,1);
+            vertex(x+r.x*size+u.x*size,y+r.y*size+u.y*size,z+r.z*size+u.z*size,1,1);
+            vertex(x+r.x*size-u.x*size,y+r.y*size-u.y*size,z+r.z*size-u.z*size,1,0);
+        }
         GL11.glEnd();
     }
     private static void vertex(double x,double y,double z,float u,float v){GL11.glTexCoord2f(u,v);GL11.glVertex3d(x,y,z);}
