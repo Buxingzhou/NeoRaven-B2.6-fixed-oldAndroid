@@ -22,12 +22,14 @@ public final class MixinSplashProgress {
     }
 
     private static boolean neoraven$isAndroidRuntime() {
-        try {
-            Class.forName("android.os.Build", false, MixinSplashProgress.class.getClassLoader());
-            return true;
-        } catch (ClassNotFoundException ignored) {
-            return false;
-        }
+        String osVersion = System.getProperty("os.version", "").toLowerCase(java.util.Locale.ROOT);
+        String lwjglLib = System.getProperty("org.lwjgl.opengl.libname", "").toLowerCase(java.util.Locale.ROOT);
+        String renderer = System.getProperty("POJAV_RENDERER", "").toLowerCase(java.util.Locale.ROOT);
+        String launcher = System.getProperty("minecraft.launcher.brand", "").toLowerCase(java.util.Locale.ROOT);
+        return osVersion.contains("android")
+                || lwjglLib.contains("gl4es")
+                || renderer.contains("opengles")
+                || launcher.contains("fold craft");
     }
 
     @Inject(method = "getString", at = @At("HEAD"), cancellable = true, remap = false)
