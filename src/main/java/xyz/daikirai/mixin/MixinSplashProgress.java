@@ -8,13 +8,26 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import xyz.daikirai.gui.onyx.menu.StartupAnimation;
 
-/** Keep Forge's display context hand-off and progress lifecycle intact. */
+/** Preserve Forge's splash on desktop while avoiding its GL worker on Android. */
 @Mixin(value = SplashProgress.class, remap = false)
 public final class MixinSplashProgress {
     @Inject(method = "getBool", at = @At("HEAD"), cancellable = true, remap = false)
     private static void neoraven$animateSplash(String key, boolean fallback,
                                                 CallbackInfoReturnable<Boolean> cir) {
-        if ("enabled".equals(key)) cir.setReturnValue(Boolean.TRUE);
+        if ("enabled".equals(key)) {
+            // Forge's splash worker calls FontRenderer from a second GL thread, which crashes
+            // Android's GL4ES backend during startup.
+            cir.setReturnValue(Boolean.valueOf(!neoraven$isAndroidRuntime()));
+        }
+    }
+
+    private static boolean neoraven$isAndroidRuntime() {
+        try {
+            Class.forName("android.os.Build", false, MixinSplashProgress.class.getClassLoader());
+            return true;
+        } catch (ClassNotFoundException ignored) {
+            return false;
+        }
     }
 
     @Inject(method = "getString", at = @At("HEAD"), cancellable = true, remap = false)
