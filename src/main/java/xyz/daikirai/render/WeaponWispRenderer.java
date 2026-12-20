@@ -26,6 +26,8 @@ import xyz.daikirai.render.WispMotion.Sample;
 
 /** Additive soft heads and tapered camera-facing ribbons; no framebuffer postprocessing. */
 public final class WeaponWispRenderer {
+    private static final int MAX_TRACKED_TEXTURE_UNITS = 8;
+
     private final Matrix4f worldModel=new Matrix4f(),worldProjection=new Matrix4f(),inverseWorld=new Matrix4f();
     private final Matrix4f handModel=new Matrix4f(),handProjection=new Matrix4f(),combined=new Matrix4f();
     private final FloatBuffer matrix=BufferUtils.createFloatBuffer(16);
@@ -180,7 +182,7 @@ public final class WeaponWispRenderer {
         private final int active=GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE),matrix=GL11.glGetInteger(GL11.GL_MATRIX_MODE);
         private final int program=OpenGlHelper.shadersSupported?GL11.glGetInteger(0x8B8D):0;
         private final int src=GL11.glGetInteger(GL14.GL_BLEND_SRC_RGB),dst=GL11.glGetInteger(GL14.GL_BLEND_DST_RGB),srcA=GL11.glGetInteger(GL14.GL_BLEND_SRC_ALPHA),dstA=GL11.glGetInteger(GL14.GL_BLEND_DST_ALPHA);
-        private final int[] textures=new int[Math.max(1,Math.min(32,GL11.glGetInteger(GL13.GL_MAX_TEXTURE_UNITS)))];
+        private final int[] textures=new int[Math.max(1,Math.min(MAX_TRACKED_TEXTURE_UNITS,GL11.glGetInteger(GL13.GL_MAX_TEXTURE_UNITS)))];
         private final boolean[] enabled=new boolean[textures.length];
         private final FloatBuffer color=BufferUtils.createFloatBuffer(16);
         State(boolean crossBody){
